@@ -85,6 +85,19 @@ function createTimeline({ settings, reading, update, notice, toast }) {
 
   function sync(expired = false) {
     const snapshot = source.scan();
+    // A pending refresh or page load must not keep newly locked posts open.
+    if (operation && snapshot.blocked.size) {
+      const allowed = item => !snapshot.blocked.has(item.key);
+      let changed = false;
+      for (const field of ['display', 'pending']) {
+        const view = state[field];
+        if (view && !view.items.every(allowed)) {
+          state[field] = { ...view, items: view.items.filter(allowed) };
+          changed = true;
+        }
+      }
+      if (changed) update();
+    }
     if (snapshot.first) {
       clearTimeout(initialTimer);
       initialTimer = 0;

@@ -107,13 +107,19 @@ function articleLinkOf(node, control) {
   return '';
 }
 
-function findExpandControl(root) {
+function findExpandControl(root, probe = false) {
   const labels = /^(?:展开(?:全文)?|收起(?:全文)?|(?:查看|阅读)?全文)$/;
-  const action = owned(root, '.bili-rich-text__action, [class*="rich-text"] [class*="action"], ' +
-    '[class*="rich-text"] [class*="expand"], [class*="show-more"], [class*="read-more"]', COMMENTS)
+  const exclude = COMMENTS + ', ' + HIDDEN;
+  const action = owned(root, '.bili-rich-text__action, [class*="show-more"], [class*="read-more"], ' +
+    '[class*="rich-text"] :is([class*="action"], [class*="expand"], [class*="fold"], [class*="toggle"], [aria-expanded])', exclude)
     .find(el => labels.test(clean(el.textContent)));
-  return action || owned(root, 'button, a, .bili-rich-text > span, [role="button"]', COMMENTS).find(el =>
+  const control = action || owned(root, 'button, a, .bili-rich-text > span, [role="button"]', exclude).find(el =>
     labels.test(clean(el.textContent)) && !el.matches('.bili-rich-text__content'));
+  if (control || !probe) return control;
+  // Only probe styles on demand. A pointer inherited from the entire card is not a control.
+  return owned(root, '[class*="rich-text"] :is(span, div):last-child', exclude).find(el =>
+    /^展开(?:全文)?$/.test(clean(el.textContent)) && (typeof el.onclick === 'function' ||
+      (getComputedStyle(el).cursor === 'pointer' && getComputedStyle(el.parentElement).cursor !== 'pointer')));
 }
 
 function findCommentControl(root) {
@@ -171,19 +177,21 @@ function extractSource(node, previous) {
     const fallback = firstOwned(node, ['.bili-dyn-content']);
     content = readText(fallback, REFERENCE + ', ' + COMMENTS + ', ' + SOURCE_SELECTOR + ', button, .bili-album', expand);
   }
-  const expanded = /^收起/.test(action);
-  const moreLabel = /(?:\n|\s|\.\.\.|…)(?:查看|阅读)?全文\s*$/;
+  // A trailing image placeholder can otherwise hide the final control.
+  content = clean(content.replace(/^\s*\[图片\]\s*(?=$|(?:展开|收起)(?:全文)?$)/gm, '\n\n'));
   const article = !!(articleTitle || articleLink) || /投稿了(?:文章|专栏)|发布了文章/.test(time) ||
     /^(查看|阅读)?全文$/.test(action) || /(?:…|\.{3})\s*(?:查看|阅读)?全文$/.test(content);
-  // Some article cards append a second, unmarked control after the last line or emoji.
-  // Keep ordinary sentences ending in “展开” intact.
-  const looseToggle = /(?:\n|(?<=[。！？!?…\]】])|(?<=\.{3}))[ \t]*(?:展开|收起)$/;
-  const truncated = moreLabel.test(content) || /(?:…|\.{3})\s*$/.test(content) || (article && looseToggle.test(content));
+  // A toggle can be plain text in the last line, including on unlocked supporter posts.
+  // Require a boundary so a sentence like “故事从这里展开” stays intact.
+  const tail = content.match(/(?:\n|(?<=…|\.{3}))[^\S\n]*((?:展开|收起)(?:全文)?)$/) ||
+    (article && content.match(/(?<=[。！？!?\]】])[^\S\n]*(展开|收起)$/));
+  if (tail) content = content.slice(0, tail.index).trimEnd();
+  const toggle = action || tail?.[1] || '';
+  const expanded = /^收起/.test(toggle);
+  const truncated = /(?:\s|…|\.{3})(?:查看|阅读)?全文$|(?:…|\.{3})$/.test(content);
   if (article) {
-    content = content.replace(looseToggle, '').trim()
-      .replace(/(?:\n|\s|(?<=…|\.{3}))(?:展开全文|收起全文|查看全文|阅读全文|全文)\s*$/, '').trim();
+    content = content.replace(/(?:\s|(?<=…|\.{3}))(?:展开全文|收起全文|查看全文|阅读全文|全文)$/, '').trimEnd();
   }
-  content = clean(content.replace(/^\s*\[图片\]\s*$/gm, '\n\n'));
   if (!content) return { skip: 'empty', dynamicId };
   const params = commentParams(node, dynamicId);
   const commentCount = readText(findCommentControl(node)).match(/\d+(?:[,.]\d+)*(?:万|亿|[kKwW])?\+?/)?.[0] || '';
@@ -198,7 +206,8 @@ function extractSource(node, previous) {
     : JSON.stringify([authorId || author, time, content, title]);
   return {
     key, author, authorId, time, dynamicId, params, content, videoLink, article, articleLink,
-    title: title !== content ? title : '', commentCount, expandable: !!expand || (article && (truncated || !!articleLink || !!articleTitle)), expanded, images,
+    title: title !== content ? title : '', commentCount, expanded, images,
+    expandable: !!toggle || (article && (truncated || !!articleLink || !!articleTitle)),
     kind: hasVideo ? 'video' : images ? 'image' : 'text'
   };
 }

@@ -2,6 +2,12 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.1] - 2026-12-28
+
+- 修复部分普通动态和可读充电动态把末尾的“展开”当作正文、缺少“展开全文”按钮的问题。点击后优先使用本条动态的原生控件，必要时再读取对应原文。
+- 原文与预览一致时保留原有换行，显示“已是全文”。评论区摘要也会去掉多余的“展开”。
+- 检查更新时标明上次检查时间。等待刷新或加载期间，如果原站明确提示需要解锁，及时移除该动态并关闭对应评论。
+
 ## [1.3.0] - 2026-12-28
 
 ### 阅读
@@ -69,6 +75,7 @@
 - 保留 0.8.x 与 0.9.x 使用的设置和分组存储键。
 - 适配 `https://t.bilibili.com/*`。
 
+[1.3.1]: https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.3.1
 [1.3.0]: https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.3.0
 [1.2.0]: https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.1.0

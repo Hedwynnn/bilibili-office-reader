@@ -183,7 +183,7 @@ function createContent(getNode, update) {
 
   async function load(item, signal) {
     const node = getNode(item);
-    const action = node && findExpandControl(node);
+    const action = node && findExpandControl(node, !item.article);
     const label = clean(action?.textContent);
     // “全文” on article previews usually navigates away. Only click known inline expanders.
     if (action && !action.closest('a[href]') && /^展开(?:全文)?$/.test(label) && !(item.article && originalLink(item))) {
@@ -196,7 +196,7 @@ function createContent(getNode, update) {
             proseKey(current.content).length > proseKey(item.content).length)) return { text: current.content };
         }, signal, 6500, '原页面没有展开正文，请重试或打开原动态');
       } catch (error) {
-        if (signal.aborted || (!item.article && !articleAddress(originalLink(item)))) throw error;
+        if (signal.aborted || getNode(item) !== node || (!item.article && !articleAddress(originalLink(item)))) throw error;
       }
     }
     return fromArticle(item, signal);
@@ -228,7 +228,8 @@ function createContent(getNode, update) {
     try {
       const { text, complete = false } = await load(item, controller.signal);
       if (controller.signal.aborted) return;
-      entry.full = text;
+      // Keep the feed's line spacing when the detail page only changes paragraph markup.
+      entry.full = complete && !item.article && articleKey(text) === articleKey(item.content) ? item.content : text;
       entry.complete = complete;
       entry.expanded = !complete;
     } catch (error) {

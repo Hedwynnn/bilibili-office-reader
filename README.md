@@ -5,7 +5,7 @@
 <h1 align="center">Bilibili Office Reader</h1>
 
 <p align="center">
-  <a href="https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.3.0"><img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-ef7f72"></a>
+  <a href="https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.3.1"><img alt="Version 1.3.1" src="https://img.shields.io/badge/version-1.3.1-ef7f72"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-566273"></a>
   <a href="https://t.bilibili.com/"><img alt="Bilibili dynamics" src="https://img.shields.io/badge/runs%20on-t.bilibili.com-2f3845"></a>
 </p>

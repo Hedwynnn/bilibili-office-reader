@@ -859,3 +859,155 @@ test('已确认的短文被编辑后重新判断，已是全文的标记不会�
   assert.ok(q('[data-cmd=fold]'));
   assert.match(q('.post .prose').textContent, /出了太阳/);
 });
+
+test('普通动态尾行的展开不会混入正文或评论摘要，检查更新时仍可核对全文', async t => {
+  const lines = ['出门走走', '天放晴了', '绕过小桥', '慢慢回家'];
+  const { q, cmd, requests, reply, get, tick } = await open(t, refresh + card(firstId,
+    lines.join('<br>') + '<br><br><span><span>展开</span></span>', { after: params(firstId) }), {
+    groups: ['随笔'], 'author-groups': { 'uid:81': ['随笔'] }, 'last-successful-check': Date.now() - 60000
+  });
+  assert.equal(q('.post .prose').textContent, lines.join('\n'));
+  assert.equal(q('.post-body h3'), null);
+  assert.equal(q('.actions a').textContent, '打开原动态');
+  assert.equal(requests.length, 0);
+  cmd('comment'); await flush(); await reply(page(1, ['51'], true));
+  assert.doesNotMatch(q('.comment-context').textContent, /展开/);
+  cmd('check');
+  assert.match(q('[data-cmd=check]').textContent, /检查中/);
+  assert.match(q('#refresh-status').textContent, /上次/);
+  assert.equal(q('[data-cmd=comment]').textContent, '收起评论');
+  cmd('expand');
+  assert.equal(requests.length, 2);
+  assert.equal(requests.at(-1).url, 'https://www.bilibili.com/opus/' + firstId);
+  await reply(articleSample('', lines[0], lines.slice(1).map(line => `<p>${line}</p>`).join('')));
+  assert.equal(q('.post .prose').textContent, lines.join('\n'));
+  assert.match(q('.actions').textContent, /已是全文/);
+  assert.equal(q('[data-cmd=expand], .post-status'), null);
+  await tick(6600);
+  assert.equal(q('#comments').hidden, false);
+  assert.equal(q('.post .tag').textContent, '随笔');
+  assert.deepEqual(get('author-groups'), { 'uid:81': ['随笔'] });
+  assert.equal(requests.length, 2);
+});
+
+test('纯文本展开标记按需读本条原动态，失败可重试，折叠后复用正文', async t => {
+  const brief = '今天去看展\n这是一幅画';
+  const { q, cmd, requests, reply } = await open(t,
+    card(firstId, brief + '\n\n\u00a0展开\u200b') + card(secondId, '另一条动态', { after: params(secondId) }));
+  assert.equal(q('.post .prose').textContent, brief);
+  assert.equal(requests.length, 0);
+  cmd('expand');
+  assert.equal(requests[0].url, 'https://www.bilibili.com/opus/' + firstId);
+  await reply(articleSample('', '其他人的文字'));
+  assert.match(q('[data-cmd=expand]').textContent, /重试/);
+  assert.equal(q('.post .prose').textContent, brief);
+  cmd('expand');
+  await reply(articleSample('', brief + '，很大的一幅画。'));
+  assert.match(q('.post .prose').textContent, /很大的一幅画/);
+  cmd('fold');
+  assert.equal(q('.post .prose').textContent, brief);
+  cmd('expand');
+  assert.match(q('.post .prose').textContent, /很大的一幅画/);
+  assert.equal(requests.length, 2);
+});
+
+test('普通动态嵌套的原生折叠控件可直接展开，不点击隐藏控件或请求详情', async t => {
+  const { doc, cmd, q, requests, tick } = await open(t, card(firstId,
+    '原来的文字<br><span class="text-fold" aria-expanded="false"><span>展开</span></span>',
+    { before: '<button hidden>展开</button>' }));
+  const action = doc.querySelector('.text-fold');
+  let clicks = 0;
+  doc.querySelector('[hidden]').onclick = () => assert.fail('点击了隐藏控件');
+  action.onclick = () => {
+    clicks++;
+    action.setAttribute('aria-expanded', 'true');
+    action.firstElementChild.textContent = '收起';
+    action.before('还有下一行');
+  };
+  assert.equal(q('.post .prose').textContent, '原来的文字');
+  cmd('expand'); await tick(120);
+  assert.equal(clicks, 1);
+  assert.equal(q('.post .prose').textContent, '原来的文字\n还有下一行');
+  assert.ok(q('[data-cmd=fold]'));
+  cmd('fold');
+  assert.equal(q('.post .prose').textContent, '原来的文字');
+  assert.equal(requests.length, 0);
+});
+
+test('只处理正文末端的独立控件，保留作者句子、段落和其他卡片文字', async t => {
+  const body = ['请把这幅画展开', '请把地图<span>展开</span>', '展开<br>然后继续', '一<br>展开<br>二', '展开',
+    '按原样收起', '这是全文', '本条正文'];
+  const extra = '<div class="reply-list"><button>展开</button></div>' +
+    '<div class="bili-dyn-item__orig"><span class="bili-rich-text__action">展开</span></div>';
+  const { all, q, requests } = await open(t, body.map((text, i) =>
+    card(String(i + 1), text, { after: extra })).join(''));
+  assert.deepEqual(all('.post .prose').map(el => el.textContent),
+    ['请把这幅画展开', '请把地图展开', '展开\n然后继续', '一\n展开\n二', '展开', '按原样收起', '这是全文', '本条正文']);
+  assert.equal(q('[data-cmd=expand]'), null);
+  assert.equal(requests.length, 0);
+});
+
+test('可读充电动态的无类名展开控件只在点击时触发，并保留原生换行', async t => {
+  const { q, doc, requests, cmd, tick } = await open(t,
+    card('', '第一行<br>第二行<br><br><span style="cursor:pointer"><span>展开</span></span>',
+      { before: '<i class="charging-label">充电专属</i>' }) +
+    card(secondId, '锁定摘要<br>展开', { after: '<div class="paywall">充电后查看</div>' }));
+  const control = doc.querySelector('[style*="cursor"]');
+  let clicks = 0;
+  control.addEventListener('click', () => {
+    clicks++;
+    control.firstChild.textContent = '收起';
+    control.before('已经读到最后一行', doc.createElement('br'));
+  });
+  assert.doesNotMatch(q('#feed').textContent, /锁定摘要/);
+  assert.equal(q('.post .prose').textContent, '第一行\n第二行');
+  assert.equal(clicks, 0);
+  cmd('expand'); await tick(130);
+  assert.equal(clicks, 1);
+  assert.equal(q('.post .prose').textContent, '第一行\n第二行\n\n已经读到最后一行');
+  cmd('fold'); cmd('expand');
+  assert.equal(clicks, 1);
+  assert.equal(requests.length, 0);
+});
+
+test('检查期间充电卡片重新锁定，立即停止正文请求并关闭评论，不计为刷新成功', async t => {
+  const { doc, q, cmd, tick, get, requests, reply } = await open(t, refresh +
+    card(firstId, '两行文字<br>暂时可读<br><br>展开', { before: '<i class="charging-label">充电专属</i>', after: params(firstId) }) +
+    card(secondId, '另一条动态'));
+  cmd('comment'); await flush(); await reply(page(1, ['37'], true));
+  cmd('check');
+  cmd('expand');
+  assert.equal(requests.at(-1).url, 'https://www.bilibili.com/opus/' + firstId);
+  doc.querySelector('.bili-dyn-item').insertAdjacentHTML('beforeend', '<button class="locked">充电后查看</button>');
+  await tick(150);
+  assert.equal(requests.at(-1).aborted, true);
+  assert.equal(q('#comments').hidden, true);
+  assert.equal(q('.comment-context').textContent, '');
+  assert.doesNotMatch(q('#feed').textContent, /暂时可读/);
+  assert.equal(q('.post .prose').textContent, '另一条动态');
+  assert.equal(get('last-successful-check'), undefined);
+  await reply(articleSample('', '两行文字<br>暂时可读的内容已返回'));
+  assert.doesNotMatch(q('#feed').textContent, /暂时可读/);
+  await tick(6500);
+  assert.equal(get('last-successful-check'), undefined);
+  assert.equal(q('[data-cmd=check]').disabled, false);
+});
+
+test('整张卡片可点击时不误点正文尾行，详情页要求解锁时保留可见预览', async t => {
+  const { doc, q, cmd, requests, reply } = await open(t, card(firstId,
+    '已显示的一段<br><br><span style="cursor:pointer">展开</span>\n[图片]',
+    { before: '<i class="charging-label">充电专属</i>' }));
+  const rich = doc.querySelector('.bili-rich-text__content');
+  rich.style.cursor = 'pointer';
+  let clicks = 0;
+  rich.addEventListener('click', () => ++clicks);
+  assert.equal(q('.post .prose').textContent, '已显示的一段');
+  cmd('expand');
+  assert.equal(clicks, 0);
+  assert.equal(requests[0].url, 'https://www.bilibili.com/opus/' + firstId);
+  await reply(articleSample('', '已显示的一段，不应显示的详情', '<div class="paywall">充电后查看</div>'));
+  assert.equal(q('.post .prose').textContent, '已显示的一段');
+  assert.match(q('.post-status').textContent, /权限/);
+  assert.match(q('[data-cmd=expand]').textContent, /重试/);
+  assert.equal(q('.actions a').href, requests[0].url);
+});

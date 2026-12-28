@@ -114,7 +114,8 @@ function createReader(host, exit) {
     setText(check.querySelector('span'), busy === 'check' ? '检查中…' : '检查更新');
     const status = find('#refresh-status');
     status.classList.toggle('problem', !!message);
-    setText(status, message || (loading ? '正在读取动态…' : checked ? `${formatClock(checked)} 已检查` : `显示 ${shown} 条`));
+    const lastCheck = busy === 'check' ? `上次 ${formatClock(checked)}` : `${formatClock(checked)} 已检查`;
+    setText(status, message || (loading ? '正在读取动态…' : checked ? lastCheck : `显示 ${shown} 条`));
     more.hidden = loading || (!total && !display.first);
     setText(more, busy === 'more' ? '正在加载…' : '加载更早动态');
     const stats = find('.stats');

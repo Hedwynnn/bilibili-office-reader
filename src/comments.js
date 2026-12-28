@@ -186,6 +186,7 @@ function createComments({ panel, getNode, update, openOriginal }) {
     state.loading = false;
     active = null;
     panel.hidden = true;
+    setText(find('.comment-context'), '');
     list.replaceChildren();
     if (restoreFocus) {
       const trigger = panel.getRootNode().querySelector('.post.selected [data-cmd="comment"]');
