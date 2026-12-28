@@ -5,7 +5,7 @@
 <h1 align="center">Bilibili Office Reader</h1>
 
 <p align="center">
-  <a href="https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.2.0"><img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-ef7f72"></a>
+  <a href="https://github.com/Hedwynnn/bilibili-office-reader/releases/tag/v1.3.0"><img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-ef7f72"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-566273"></a>
   <a href="https://t.bilibili.com/"><img alt="Bilibili dynamics" src="https://img.shields.io/badge/runs%20on-t.bilibili.com-2f3845"></a>
 </p>
@@ -20,26 +20,26 @@
 
 > 本项目是非官方第三方用户脚本，与哔哩哔哩及其关联公司无隶属或合作关系。“哔哩哔哩”和“Bilibili”是其各自权利人的商标。
 
-## 实际效果
+## 宽屏阅读
 
 <p align="center">
-  <img src="./assets/reader-screenshot.png" alt="Bilibili Office Reader 实际使用界面：纯文字动态列表、内容筛选与分组入口" width="100%">
+  <img src="./assets/reader-preview.png" alt="阅读器宽屏预览，左侧切换分组，中间读动态，右侧看评论" width="100%">
 </p>
 
-<p align="center"><em>封面和花哨组件先下班，正文留下来继续值班。</em></p>
+<p align="center"><em>v1.3.0 离线预览，动态和评论均为虚构。封面和花哨组件先下班，正文留下来继续值班。</em></p>
 
 ## 功能
 
 - 隐藏封面、图片和复杂界面，以纯文字列表展示动态。
 - 自动去重，并过滤空动态、直播通知和无法查看的充电专属动态。
-- 支持全部动态、排除视频和纯文字筛选。
+- 支持全部动态、排除视频和纯文字筛选，可在当前列表里搜索作者、标题和正文。
 - 支持手动给 UP 主分组并按分组筛选。
-- 支持长文展开与收起。
+- 支持原地展开长动态和文章摘要，顶部与末尾都能收起全文。
 - 在右侧抽屉阅读对应动态的纯文字评论，支持分页、重试和滚动位置恢复。
-- 无操作一段时间后自动刷新；从其他页面切回时会检查是否过期，并保持当前阅读位置。
+- 可开启空闲检查，切回页面时按间隔补查。读到一半有更新，等你点提示再回到顶部。
 - 刷新成功、失败和新动态数量均有明确提示。
 - 指定分组出现新动态时提供页内提醒，并可选择开启系统通知。
-- 支持字号、行距和正文预览设置。
+- 支持字号、行距和系统通知摘要设置。
 - 支持配置导出、导入、合并、替换和撤销。
 
 ## 安装
@@ -51,7 +51,7 @@
 ### 从 GitHub 安装
 
 1. 安装 [Tampermonkey](https://www.tampermonkey.net/) 或兼容的用户脚本管理器。
-2. 打开 [`bilibili-office-reader.user.js`](./bilibili-office-reader.user.js) 的 Raw 页面。
+2. [打开安装脚本](https://raw.githubusercontent.com/Hedwynnn/bilibili-office-reader/main/bilibili-office-reader.user.js)，也可以从 [GitHub Releases](https://github.com/Hedwynnn/bilibili-office-reader/releases/latest) 下载安装文件。
 3. 在用户脚本管理器弹出的页面中确认安装。
 4. 登录 B 站并访问 <https://t.bilibili.com/>。
 
@@ -59,22 +59,25 @@
 
 ## 使用
 
-- 顶部工具栏可切换内容类型、作者分组以及手动检查。点击作者旁的“财经”等标签可以直接只看该组，选择“全部UP主”即可看回所有分组。
-- 动态下方的“查看评论”打开右侧评论抽屉；再次点击同一按钮可收起。
-- 用户脚本管理器菜单中的“阅读与备份”用于调整显示、通知和配置备份。
-- 系统通知默认关闭，需要时可在设置中主动开启。
+- 想只看财经，先点作者右边的「分组」，输入“财经”保存。以后从左侧或作者旁的标签一键进入。窄窗口用顶部分组菜单。
+- 搜索框只查已加载的内容，可以和分组、内容类型叠加。想往前翻，滚到列表底部点「加载更早动态」。
+- 「展开全文」按需读取文章。短文已经全部显示时会提示「已是全文」。长文读到一半也可以点作者旁的「收起全文」。如果原文页只返回摘要，保留预览，可重试或打开原文。
+- 「查看评论」打开右侧评论栏。再点同一按钮或按 Esc 关闭。评论与主列表各自滚动。
+- 在「管理分组」中勾选提醒。系统通知及通知内的正文摘要默认关闭，可从右上角「设置」中开启。
+- 点「原版」或按 Alt+B 切回原页面。再次按 Alt+B，或用脚本管理器菜单返回阅读器。
 
 ## 权限与隐私
 
 | 权限 | 用途 |
 | --- | --- |
 | `GM_getValue` / `GM_setValue` | 在本地保存分组、筛选和阅读设置 |
-| `GM_registerMenuCommand` | 提供设置与备份入口 |
+| `GM_registerMenuCommand` | 切换阅读器、打开设置与备份 |
 | `GM_notification` | 可选的系统通知 |
-| `GM_xmlhttpRequest` | 请求 Bilibili 官方评论接口 |
-| `@connect api.bilibili.com` | 限制跨域请求目标为 Bilibili API |
+| `GM_xmlhttpRequest` | 在用户展开文章、读取评论时按需发出请求 |
+| `@connect api.bilibili.com` | 定位动态对应的评论区，读取评论 |
+| `@connect www.bilibili.com` | 读取选中文章的原文页，提取纯文字 |
 
-脚本不包含广告、统计、遥测或第三方追踪，不会要求用户提供密码或 Cookie。评论内容只向 Bilibili 官方接口请求，配置保存在用户脚本管理器本地。
+升级到 1.3.0 时，脚本管理器可能会提示确认新增的 `www.bilibili.com` 权限。脚本不包含广告、统计、遥测或第三方追踪，不会要求你提供密码或 Cookie。搜索词、正文和评论不会写入配置备份。原版动态页仍在背后运行，隐藏图片并不保证原页面不下载资源。
 
 ## 兼容性与限制
 
@@ -86,16 +89,17 @@
 
 ## 开发与验证
 
-需要 Node.js。安装依赖后运行：
+使用 Node.js 和 pnpm。首次开发安装依赖后，修改 [src](./src/) 中的源码，运行构建和验证命令。
 
 ```bash
-npm install
-npm run verify
-# 或使用 pnpm
+pnpm install --frozen-lockfile
+pnpm run build
 pnpm run verify
 ```
 
-直接用浏览器打开 [离线预览](./tests/preview.html) 的本地文件，可以体验筛选、评论和刷新。样例使用虚构动态，设置仅在该页内存中保存。自动化测试使用 jsdom 和模拟响应。发布前请用已登录的 B 站页面验证原生刷新入口、充电卡片和评论接口。
+构建无需联网，生成同内容的 `.user.js` 和 `.txt`。验证命令会检查产物同步、脚本语法，并用 jsdom 和模拟响应运行实际安装脚本。
+
+直接用浏览器打开 [离线预览](./tests/preview.html) 的本地文件，可以体验文章、分组、搜索、评论和刷新。设置仅在该页内存中保存。发布前请用已登录的 B 站页面验证原生刷新、充电卡片、文章和评论，详见[发布检查清单](./docs/RELEASE_CHECKLIST.md)。
 
 ## 反馈与贡献
 

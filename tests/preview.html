@@ -2,42 +2,104 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>关注动态 · 离线预览</title>
-<style>.bili-rich-text__content { white-space: pre-wrap; }</style>
+<title>信息动态 · 离线预览</title>
+<style>
+  body { margin: 0 auto; max-width: 730px; font: 16px/1.7 system-ui; padding: 20px; }
+  .bili-dyn-item { padding-block: 24px; border-bottom: 1px solid #ddd; }
+  .bili-dyn-time { margin-left: 12px; }
+  .bili-rich-text__content { white-space: pre-wrap; }
+</style>
 <body>
+<p>这是离线样例页。按 Alt+B 可以切换阅读器，动态和评论均为虚构。</p>
 <button class="bili-dyn-list__notification">查看新动态</button>
 <section id="samples"></section>
 <script>
   const samples = document.querySelector('#samples');
   const settings = new Map([
-    ['bilibili-office-reader-groups', ['财经', '游戏']],
-    ['bilibili-office-reader-author-groups', { 'name:窗边手记': ['财经'], 'name:峡谷观察': ['游戏'] }]
+    ['bilibili-office-reader-groups', ['财经', '英雄联盟', '随笔']],
+    ['bilibili-office-reader-alert-groups', ['财经']],
+    ['bilibili-office-reader-auto-refresh', true],
+    ['bilibili-office-reader-author-groups', {
+      'name:窗边手记': ['财经'], 'name:峡谷观察': ['英雄联盟'], 'name:慢速通讯': ['随笔'],
+      'name:周末账本': ['财经'], 'name:小巷笔记': ['随笔']
+    }]
   ]);
   window.GM_getValue = (key, fallback) => settings.get(key) ?? fallback;
   window.GM_setValue = (key, value) => settings.set(key, value);
   window.GM_registerMenuCommand = () => {};
-  window.GM_xmlhttpRequest = ({ onload }) => onload({ status: 200, responseText: JSON.stringify({
-    code: 0, data: { cursor: { is_end: true, next: 1 }, replies: [
-      { rpid_str: '7', member: { uname: '纸飞机' }, content: { message: '这个观察角度有意思，等下一篇。' } }
-    ] }
-  }) });
-  function post(id, author, time, body, video = '') {
+  window.GM_notification = () => {};
+  const heading = '一条街上的两家店，为什么租金差了一倍？';
+  const intro = '翻了两家店的账本，最有意思的是那行租金。同一条街，一家把靠窗的位置留给了常客，另一家改成了外带取餐口。';
+  const article = [intro, '只看客流，两家店几乎一样。我去坐了几个下午，才发现高峰时间完全错开了。',
+    '早上八点，外带的窗口已经排起了队。地铁口离这儿只有一百米，大家都想把取餐的时间压到两分钟以内。有人在出地铁前就下了单，到店报个号码，拎起纸袋就走。',
+    '隔壁那家店，要等到十点以后才慢慢坐满。', '我在窗边看到一位常客把书翻到上周折角的那一页。他说，来这家店的原因很简单，下午三点的阳光刚好照到桌子上。',
+    '走几步路就能省下一半租金，为什么不搬？', '店主指了指窗外。门口那棵树，夏天可以把西晒挡住，冬天落光了叶子，窗边就又有了阳光。算账之前，得先想明白自己卖的是什么。',
+    '把两张账单并排放回桌上，再看开头那个问题，倒觉得应该多问一句。', '如果把两家店的位置换过来，老顾客还会跟着来吗？'];
+  const replies = [
+    ['纸飞机', '我经常去的那家面包店也有一个小窗口。赶车时买得最多，周末反而想坐下来吃。'],
+    ['山海之间', '不同时间去店里看看，这个办法很直观。'],
+    ['林间路', '下次想看两家店的翻台和复购。'],
+    ['八点零五', '租金之外，还有客人愿意多走几分钟的问题。'],
+    ['一杯热茶', '这就去楼下转一圈。'],
+    ['春分', '谢谢分享。']
+  ];
+  window.GM_xmlhttpRequest = ({ url, onload }) => {
+    const timer = setTimeout(() => {
+      const address = new URL(url);
+      if (address.hostname === 'www.bilibili.com') {
+        onload({ status: 200, finalUrl: url, responseText: `<div class="opus-detail">
+          <h1 class="opus-module-title__text">${heading}</h1>
+          <div class="opus-module-content opus-paragraph-children">${article.map(t => '<p>' + t + '</p>').join('')}</div></div>` });
+        return;
+      }
+      const page = Number(address.searchParams.get('next'));
+      onload({ status: 200, responseText: JSON.stringify({ code: 0, data: {
+        cursor: { is_end: page === 1, next: page + 1, all_count: 6 },
+        replies: replies.slice(page * 4, page * 4 + 4).map(([uname, message], index) => ({
+          rpid_str: String(page * 4 + index), member: { uname }, content: { message },
+          reply_control: { time_desc: (index + 1) + ' 分钟前' }, like: 9 - index * 2
+        }))
+      } }) });
+    }, 260);
+    return { abort: () => clearTimeout(timer) };
+  };
+  function post(id, author, time, body, extra = '') {
     const el = document.createElement('article');
     el.className = 'bili-dyn-item';
     el.dataset.did = id;
     el.innerHTML = `<b class="bili-dyn-title__text">${author}</b><small class="bili-dyn-time">${time}</small>
-      <p class="bili-rich-text__content">${body}</p>${video ? '<div class="bili-dyn-card-video__title">' + video + '</div>' : ''}
-      <button class="bili-dyn-action comment">1</button><bili-comments data-params="17,${id}"></bili-comments>`;
+      <div class="bili-rich-text__content">${body}</div>${extra}
+      <button class="bili-dyn-action comment">6</button><bili-comments data-params="17,${id}"></bili-comments>`;
     return el;
   }
+  const brief = '今天绕远走了一站，发现以前买杂志的书店还开着。柜台上的玻璃罐里，还是那几种小时候的糖。';
+  const essay = post(108, '慢速通讯', '42 分钟前', brief + '…', '<button class="bili-rich-text__action">展开</button>');
+  essay.querySelector('.bili-rich-text__action').onclick = event => {
+    event.target.textContent = '收起';
+    essay.querySelector('.bili-rich-text__content').textContent = brief + '\n\n我买了一本过期的旅行杂志，打算回家看看十年前的人都在去哪里。';
+  };
   samples.append(
-    post(103, '窗边手记', '12 分钟前', '翻了两家小店的账本，我最想看的其实是那行租金。\n\n同一条街，一家把靠窗的位置留给了常客，另一家把它改成了外带取餐口。客流差不多，账本上的故事却很不一样。'),
-    post(102, '峡谷观察', '36 分钟前', '回看最后一波团，辅助提前十秒放的那个眼，比最后的击杀更值得看。', '决胜局回放：河道视野是怎么丢的'),
-    post(101, '慢速通讯', '1 小时前', '今天绕远走了一站，发现以前买杂志的书店还开着。')
+    post(110, '窗边手记', '8 分钟前 · 投稿了文章', heading + '\n\n' + intro + '\n\n[图片]\n\n只看客流，两家店几乎一样…\n\n全文'),
+    post(109, '峡谷观察', '26 分钟前', '回看最后一波团，辅助提前十秒放的那个眼，比最后的击杀更值得看。', '<div class="bili-dyn-card-video__title">决胜局回放 · 河道视野是怎么丢的</div>'),
+    essay,
+    post(107, '周末账本', '1 小时前', '读年报的习惯有一点变化。现在会先把过去三年的现金流放在同一张表里，再回头看管理层的解释。\n\n有些事情，连起来看才有意思。'),
+    post(106, '小巷笔记', '2 小时前', '老街的桂花开了，早班车经过这里会慢半拍。', '<div class="bili-album"><img alt=""><img alt=""></div>'),
+    post(105, '场边来信', '3 小时前', '翻出一张去年的赛程表，才发现当时圈下来的三个新人，今年都打上了首发。'),
+    post(104, '峡谷观察', '4 小时前', '准备下期的比赛复盘，大家更想看哪一局？'),
+    post(103, '窗边手记', '昨天', '在书店碰到一本老版的建筑年鉴，附录里有当年的铺面租金。')
   );
-  let nextId = 104;
+  let nextId = 111, oldId = 102;
   document.querySelector('.bili-dyn-list__notification').onclick = () =>
     samples.prepend(post(nextId++, '窗边手记', '刚刚', '补充一条刚看到的读者来信。'));
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
+      samples.append(post(oldId--, '慢速通讯', '前天', '上周收到了朋友寄来的一本小册子，里面夹着一张旧车票。'));
+    }
+  });
+  document.addEventListener('click', event => {
+    const link = event.composedPath().find(node => node instanceof HTMLAnchorElement);
+    if (link && link.hostname.endsWith('bilibili.com')) event.preventDefault();
+  });
 </script>
 <script src="../bilibili-office-reader.user.js"></script>
 </body>

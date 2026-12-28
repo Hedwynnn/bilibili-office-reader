@@ -1,0 +1,22 @@
+// ==UserScript==
+// @name              Bilibili Office Reader
+// @name:zh-CN        Bilibili 办公室阅读器
+// @namespace         https://github.com/Hedwynnn/bilibili-office-reader
+// @version           {{version}}
+// @description       Read Bilibili posts, articles and comments in a quiet text feed with local search and custom groups.
+// @description:zh-CN 把 B 站动态整理成安静的文字列表，支持分组筛选、本地搜索、展开文章、侧栏评论和空闲检查。
+// @author            Hedwynnn
+// @license           MIT
+// @homepageURL       https://github.com/Hedwynnn/bilibili-office-reader
+// @supportURL        https://github.com/Hedwynnn/bilibili-office-reader/issues
+// @match             https://t.bilibili.com/*
+// @grant             GM_getValue
+// @grant             GM_setValue
+// @grant             GM_registerMenuCommand
+// @grant             GM_notification
+// @grant             GM_xmlhttpRequest
+// @connect           api.bilibili.com
+// @connect           www.bilibili.com
+// @run-at            document-idle
+// @noframes
+// ==/UserScript==
